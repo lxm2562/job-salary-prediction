@@ -1,0 +1,4 @@
+﻿数据源,文件,记录数,覆盖范围,关键字段,用途
+BOSS 直聘岗位搜索接口（主数据）,data/raw/boss_jobs_raw.json,3000,8 城市 / 240 公司 / 10 岗位大类,"encryptJobId, jobName, salaryDesc, cityName, jobDegree, jobExperience, skills, brandName, brandIndustry, brandScaleName",提供目标变量（薪资中位数）与全部岗位级输入特征
+国家统计局「国家数据」分省城镇单位就业人员平均工资,data/raw/stats_wage.csv,31,31 个省级地区 / 年度 [np.int64(2024)],"region, year, avg_wage_yuan（元/年）",提供城市（省级）工资基准，作为外部经济环境特征
+教育部全国高等学校名单,data/raw/moe_universities.csv,2804,31 个省级地区,"学校名称, 所在地, 办学层次, 备注（985/211 标记）",聚合为省级高校资源（总数/本科数/985/211/密度），表征人才供给

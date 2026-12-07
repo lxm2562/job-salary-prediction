@@ -1,0 +1,5 @@
+﻿数据集,划分,样本数,公司数,目标均值,目标中位数,划分方式,随机种子
+D6,train,561,162,21.013,18.7,GroupShuffleSplit(brandName),42
+D6,valid,83,24,22.035,21.5,GroupShuffleSplit(brandName),42
+D6,test,166,47,19.54,17.525,GroupShuffleSplit(brandName),42
+D6,合计,810,233,20.816,18.275,GroupShuffleSplit(brandName),42

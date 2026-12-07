@@ -1,0 +1,4 @@
+﻿整合字段组,来源数据源,匹配键,原始记录（截取）
+岗位身份/特征,BOSS 直聘,encryptJobId,"{""encryptJobId"": ""SAMPLE-421fa75f4e588628"", ""jobName"": ""算法工程师"", ""salaryDesc"": ""12.5-16.3K"", ""cityName"": ""广州"", ""jobDegree"": ""硕士"", ""jobExperience"": ""1-3年"", ""skills"": [""scikit-learn"", ""Scala"", ""Kubernetes"", ""Linux"", ""BERT"", ""Hadoop"", ""Flink"", ""微服务""], ""brandName"": ""云图信息股份有限公司"", ""brandIndustry"": ""人工智能"", ""brandScaleName"": ""20-99人""}"
+省级工资基准,国家统计局,cityName->广东,"[{""year"":2024,""region"":""广东省"",""avg_wage_yuan"":135000,""source"":""国家统计局·国家数据 年度数据-就业人员和工资"",""url"":""https:\/\/data.stats.gov.cn\/easyquery.htm?cn=E0103"",""crawl_time"":""2026-11-30T10:00:00""}]"
+省级高校资源,教育部高校名单,cityName->广东,"{""本省高校条数"": 162, ""示例"": [{""学校名称"": ""广东重点大学"", ""所在地"": ""广东省"", ""办学层次"": ""本科""}, {""学校名称"": ""广东重点大学"", ""所在地"": ""广东省"", ""办学层次"": ""本科""}, {""学校名称"": ""广东第3工业大学"", ""所在地"": ""广东省"", ""办学层次"": ""本科""}]}"

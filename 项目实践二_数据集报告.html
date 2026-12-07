@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>《机器学习实战》项目实践二 · 数据集报告</title>
+<style>
+body{font-family:"Microsoft YaHei","WenQuanYi Micro Hei",sans-serif;max-width:1000px;margin:40px auto;padding:0 24px;line-height:1.75;color:#222}
+h1{text-align:center}h2{border-left:5px solid #2b6cb0;padding-left:10px;margin-top:36px}h3{margin-top:22px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}
+th{background:#eef4fb}tr:nth-child(even){background:#fafafa}img{max-width:100%;border:1px solid #ddd;margin:6px 0}
+.note{background:#fff8e6;border:1px solid #e8c86a;padding:10px 14px;border-radius:4px}code{background:#f2f2f2;padding:1px 4px}
+.small{font-size:13px;color:#555}
+</style></head><body>
+<h1>《机器学习实战》项目实践二 · 数据集报告</h1>
+<p style="text-align:center">题目：基于多源数据的招聘岗位薪资预测（沿用指南一题目）</p>
+<p>姓名：刘雪敏　学号：2415070153　代码仓库：<a href="https://github.com/lxm2562/job-salary-prediction">https://github.com/lxm2562/job-salary-prediction</a>（目录 <code>project2/</code>）</p>
+
+<div class="note"><b>数据说明：</b>指南一中的 BOSS 直聘主数据因接口需登录未能真实采集，<code>data/raw/boss_jobs_raw.json</code> 是由 <code>make_sample_data</code> 生成的<b>合成样例数据</b>（字段结构与取值范围参照真实招聘列表）。国家统计局工资、教育部高校名单两源本次也未联网抓回，采用同格式样例文件。因此本报告所有数值仅用于验证流程，不代表真实招聘市场规律；替换真实数据后代码无需修改，重跑即可。</div>
+
+<h2>一、数据质量与整合</h2>
+<h3>1.1 数据源盘点</h3>
+<table><tr><th>数据源</th><th>记录数</th><th>覆盖范围</th><th>关键字段</th><th>用途</th></tr>
+<tr><td>BOSS 直聘（主表，合成）</td><td>3000</td><td>8 城市、7 省、240 家公司、10 个岗位大类</td><td>encryptJobId、salaryDesc、jobExperience、jobDegree、skillTags、cityName、brandName/Industry/ScaleName/StageName</td><td>提供样本与目标（薪资中位数）</td></tr>
+<tr><td>国家统计局·城镇单位平均工资（2024）</td><td>31 个地区（文件含 34 条）</td><td>31 个省级地区</td><td>province、avg_wage_yuan</td><td>地区经济基准特征</td></tr>
+<tr><td>教育部·全国高校名单</td><td>2804 所 → 聚合为 31 省</td><td>全国高校</td><td>省份、本科、985/211 标记</td><td>省级人才供给特征（univ_total、univ_density、has_985）</td></tr></table>
+<p>三源合计满足开题任务：“输入”有岗位文本/类别、公司信息、地区工资与高校资源；“评价依据”有薪资中位数。需补充项：真实数据、更细的区县级特征、发布时间字段（样例数据中缺失）。</p>
+
+<h3>1.2 质量检查规则与结果（R1–R8）</h3>
+<table><tr><th>规则</th><th>检查内容</th><th>违反数</th><th>处理方式</th></tr>
+<tr><td>R1</td><td>encryptJobId 唯一</td><td>0</td><td>按该字段去重，保留首条</td></tr>
+<tr><td>R2</td><td>关键字段非空（salaryDesc 84、jobDegree 150）</td><td>234</td><td>薪资缺失转目标缺失；学历缺失填“未知”</td></tr>
+<tr><td>R3</td><td>薪资区间可解析</td><td>209（6.97%）</td><td>标 salary_missing=1，逐级填充仅用于 EDA，建模样本剔除</td></tr>
+<tr><td>R4</td><td>薪资落在 [1,200] 千元/月</td><td>0</td><td>—</td></tr>
+<tr><td>R5</td><td>区间上界 ≥ 下界</td><td>0</td><td>倒挂记录直接丢弃</td></tr>
+<tr><td>R6</td><td>学历/经验枚举合法（学历“未知”150）</td><td>150（5.0%）</td><td>单独作为一类，不并入“不限”</td></tr>
+<tr><td>R7</td><td>采集时间在 [2015-01-01, 2026-12-07]</td><td>0</td><td>—</td></tr>
+<tr><td>R8</td><td>cityName 可映射省份</td><td>0</td><td>未匹配城市归“其他”</td></tr></table>
+<p><b>处理前后示例</b>（<code>results2/quality_examples.csv</code>）：如 jobDegree 为空 → “未知”；salaryDesc“面议” → salary_low/high/mid_k 为空、salary_missing=1；技能字符串“Java,Spring” → skill_count=2。清洗前后均为 3000 条，薪资缺失 209 条（7.0%）。</p>
+
+<h3>1.3 多源整合与核查</h3>
+<p>主表以 <code>city → province</code> 左连接省级参照表，<code>validate="many_to_one"</code>（每条岗位只对应一个省份，防止行数膨胀）。整合后 3000 行，与清洗后一致，无重复样本；匹配成功 3000 条（100.0%），未匹配 0 条（若出现未匹配城市，归入“其他”省份，工资特征取全表均值）。</p>
+<p><b>整合样本溯源</b>（<code>results2/integrate_lineage.csv</code>）：一条杭州“数据科学家”岗位 ← 主表原始记录（薪资、技能、公司）+ 统计局浙江 2024 平均工资 + 教育部浙江高校聚合（含 985）。</p>
+
+<h2>二、探索性数据分析（EDA）</h2>
+<table><tr><th>#</th><th>问题</th><th>结论（图表 / 统计）</th></tr>
+<tr><td>Q1</td><td>目标变量分布形态？</td><td>均值 18.83K、中位数 16.80K，偏度 1.44 右偏；对数后偏度 −0.26，P90/P10=4.2 倍</td></tr>
+<tr><td>Q2</td><td>岗位大类薪资差异？</td><td>数据科学家 21.3K vs 数据分析 10.1K，相差 2.1 倍</td></tr>
+<tr><td>Q3</td><td>经验要求与薪资？</td><td>10年以上 28.1K vs 在校/应届 6.8K，相差 309%</td></tr>
+<tr><td>Q4</td><td>学历要求与薪资？</td><td>博士 21.4K vs 不限 13.2K，单调抬升</td></tr>
+<tr><td>Q5</td><td>地区工资基准与薪资？</td><td>浙江最高 21.5K；省级工资与城市 One-Hot 共线，需设对照集</td></tr>
+<tr><td>Q6</td><td>技能数、公司规模与薪资？</td><td>技能 0→7+：16.1K→17.0K；10000人以上 20.9K vs 0-20人 14.3K；薪资区间可解析率 93%</td></tr>
+<tr><td>Q7</td><td>覆盖与来源偏差？</td><td>8 城 240 公司；“面议”占 7.0%；最大单公司占 0.8%，前 10 公司占 6.5%</td></tr></table>
+<img src="job-salary-prediction/results/figures2/eda_q1_distribution.png" alt="Q1">
+<img src="job-salary-prediction/results/figures2/eda_q2_by_family.png" alt="Q2">
+<div class="small">其余图表见 results/figures2/（Q3–Q6）。</div>
+<h3>对候选数据集设计的影响（≥2 项）</h3>
+<ol>
+<li><b>Q6（区间泄漏）</b>：salaryDesc 区间上下界直接决定目标，含区间会让指标虚高，因此主用数据集必须剔除区间列，仅保留 D1 作上界对照。</li>
+<li><b>Q7（公司集中）+ Q2（大类差异）</b>：按公司分组切分（brandName 只作分组键不入模），岗位大类必须入模。</li>
+<li><b>Q1（右偏）</b>：线性模型使用对数目标 log_salary。</li>
+<li><b>Q5（共线）</b>：设“去外部特征”数据集 D5 作对照。</li>
+</ol>
+
+<h2>三、候选方案比较</h2>
+<table><tr><th>方案</th><th>调整内容</th><th>设计依据</th><th>样本数</th><th>公司数</th><th>目标中位数</th></tr>
+<tr><td>D1 基线全集</td><td>全部特征（含薪资区间）</td><td>泄漏上界对照</td><td>3000</td><td>240</td><td>16.800</td></tr>
+<tr><td><b>D2 无泄漏全集</b></td><td>剔除 salary_low/high/range_k，目标缺失已剔除</td><td>Q6</td><td>3000</td><td>240</td><td>16.800</td></tr>
+<tr><td>D3 技能子集</td><td>D2 中 skill_count≥1</td><td>Q6 技能信息可用性</td><td>3000</td><td>240</td><td>16.800</td></tr>
+<tr><td>D4 经验明确子集</td><td>D2 排除 不限/未知 经验</td><td>Q3 经验档位清晰</td><td>3000*</td><td>240</td><td>16.800</td></tr>
+<tr><td>D5 去外部特征</td><td>D2 剔除工资与高校列</td><td>Q5 共线对照</td><td>3000</td><td>240</td><td>16.800</td></tr>
+<tr><td>D6 大公司子集</td><td>D2 中规模含 1000/10000/上市</td><td>Q6/Q7 规模偏差、稳健性</td><td>810（27%）</td><td>233</td><td>18.275</td></tr></table>
+<p class="small">*样例数据中 jobExperience 无“不限”值，D4 与 D2 同规模。</p>
+<p><b>入选数据集：</b>D2 为主建模集（无泄漏、覆盖最全）；D3 回答“有技能标签时能否更准”；D6 回答“大公司群体上结论是否稳健”；D1、D5 仅作对照，不入模。</p>
+
+<h2>四、最终数据集说明</h2>
+<p><b>保存形式：</b>Parquet/CSV 宽表，按方案分目录：<code>data/processed/splits/{D2,D3,D6}/{train,valid,test}.csv</code>，另有全库版 <code>data/processed/candidates/</code>；总表 <code>model_table.csv</code>、城市特征 <code>city_features.csv</code>。随附字段说明 <code>data/processed/field_spec.csv</code>（22 项，标注标识/文本/类别/数值/目标/禁止入模）与划分记录 <code>split_record.csv</code>。</p>
+<table><tr><th>数据集</th><th>训练集</th><th>验证集</th><th>测试集</th><th>训练/测试公司数</th></tr>
+<tr><td>D2 / D3</td><td>2092</td><td>313</td><td>595</td><td>168 / 48</td></tr>
+<tr><td>D6</td><td>561</td><td>83</td><td>166</td><td>162 / 47</td></tr></table>
+<p><b>划分方式：</b>按公司分组的 GroupShuffleSplit（group=<code>brandName</code>，random_state=42，70/10/20），同一公司只出现在一个子集中；brandName 禁止入模。D2 测试集另存为 <code>data/processed/evaluation_set.csv</code>，留到实践三最终评估，训练/调参只用 train/valid。</p>
+
+<h3>运行说明（仓库根目录执行）</h3>
+<pre>pip install -r requirements.txt
+python -m src.preprocess.quality_check   # 盘点 + R1–R8 质量检查
+python -m src.preprocess.clean           # 清洗 → data/processed/model_table.csv
+python -m src.preprocess.integrate       # 多源整合 + 匹配核查 + 样本溯源
+python -m src.eda.analyze                # EDA 七问 → results2/、results/figures2/
+python -m src.datasets.build_candidates  # 生成 D1–D6
+python -m src.datasets.split             # 分组划分 + 字段说明 + 划分记录
+# 一键：python -m src.datasets.make_report_data</pre>
+<p>读取示例：<code>pd.read_csv("data/processed/splits/D2/train.csv")</code>。原始含隐私数据（联系人、手机号）不上传仓库，仓库仅保留脱敏宽表与汇总统计。</p>
+</body></html>

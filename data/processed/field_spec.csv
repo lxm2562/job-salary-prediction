@@ -1,0 +1,23 @@
+﻿字段,类型,取值形式,是否入模,用途说明
+encryptJobId,标识,string,否,岗位唯一编号，仅作主键与分组，不进特征
+job_title,文本,string,是,岗位名称，TF-IDF 字符 2-3gram 特征来源
+job_family,类别,string,是,岗位大类（搜索关键词归一），One-Hot
+city,类别,string,是,工作城市，One-Hot
+province,类别,string,否,省份，用于与两个省级外部源匹配，不直接入模
+jobExperience,类别,string,是,经验要求，缺失填『未知』，One-Hot
+jobDegree,类别,string,是,学历要求，缺失填『未知』，One-Hot
+brandIndustry,类别,string,是,公司所属行业，One-Hot
+brandScaleName,类别,string,是,公司规模档位，One-Hot
+brandStageName,类别,string,是,融资阶段，One-Hot
+skill_text,文本,string,是,技能标签空格拼接串，TF-IDF 词项特征来源
+skill_count,数值,int,是,技能标签数量，StandardScaler
+welfare_count,数值,int,是,福利标签数量，StandardScaler
+salaryDesc,原始字段,string,否,薪资原文，**仅留作溯源与核查，禁止入模**
+salary_mid_k,目标,float,目标,薪资中位数（千元/月），回归目标 y
+log_salary,目标,float,目标,log(薪资中位数)，供线性模型使用
+salary_missing,标志,int,是,原薪资是否为『面议』（经填充），1=曾缺失
+avg_wage_yuan,数值,float,是,省级城镇单位平均工资（元/年），换算万元后入模
+univ_total,数值,int,是,省级高校总数
+univ_density,数值,float,是,省级高校密度（相对最大值归一）
+has_985,数值,int,是,该省是否有 985 高校，0/1
+brandName,分组键,string,否,公司名称，**仅作 GroupShuffleSplit 分组，禁止入模**
